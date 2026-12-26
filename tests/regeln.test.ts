@@ -49,6 +49,15 @@ describe('Bewegung', () => {
     press(sim, 'a', KEY.up, 2);
     expect(p.y).toBe(FLOOR[0]);
   });
+  test('Auch ein winziger Tipper bewegt die Figur', () => {
+    const sim = boat();
+    const p = put(sim, 'a', 560);
+    sim.setInput('a', 1, KEY.right);
+    sim.setInput('a', 2, 0);
+    run(sim, 1);
+    expect(p.x).toBeGreaterThan(560);
+    expect(p.x).toBeLessThan(570);
+  });
   test('Wasser macht langsam', () => {
     const dry = boat();
     const wet = boat();

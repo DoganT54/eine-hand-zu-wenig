@@ -3,8 +3,8 @@ import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import './style.css';
 import * as Phaser from 'phaser';
-import { setupInput } from './input.ts';
-import { mine, net, socket, start } from './net.ts';
+import { input, setupInput } from './input.ts';
+import { mine, net, sendKeys, socket, start } from './net.ts';
 import { BoatScene } from './scene.ts';
 import * as sound from './sound.ts';
 import { lost, renderHud, renderRoom, setOnline, setupUi } from './ui.ts';
@@ -65,6 +65,7 @@ start({
       scene.predictor.reset();
       sound.ambience(null);
     }
+    else if (input.keys) sendKeys(input.keys); // gehaltene Taste nach dem Wiederverbinden erneut melden
     setOnline(on);
   },
   lost: (reason) => {

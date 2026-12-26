@@ -69,6 +69,9 @@ export class BoatScene extends Phaser.Scene {
   }
 
   onEvent(e: GameEvent): void {
+    // Im Hintergrund wird nicht gezeichnet. Effekte würden sich dort nur ansammeln.
+    if (document.hidden) return;
+    if (this.effects.length > 20) this.effects.shift();
     this.effects.push({ kind: e.kind, x: e.x ?? 640, y: e.y ?? 380, age: 0, seed: Math.random() * 9 });
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (e.kind === 'treffer') this.cameras.main.shake(380, 0.009);

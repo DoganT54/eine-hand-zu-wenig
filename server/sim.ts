@@ -7,6 +7,7 @@ import type { Contact, Fire, GameEvent, Item, Leak, PlayerView, Snapshot, Stats 
 export interface SimPlayer extends PlayerView {
   usePressed: boolean;
   dropPressed: boolean;
+  tapped: number; // seit dem letzten Rechenschritt kurz gedrückte Tasten
 }
 
 interface SimContact extends Contact {
@@ -44,7 +45,7 @@ export class Sim {
     ids.forEach((id, i) => {
       this.players.set(id, {
         id, x: START_X[i % 4], y: FLOOR[0], dir: 1, ladder: null, keys: 0, ack: 0,
-        carry: null, helm: false, busy: null, online: true, usePressed: false, dropPressed: false,
+        carry: null, helm: false, busy: null, online: true, usePressed: false, dropPressed: false, tapped: 0,
       });
     });
   }
@@ -57,6 +58,7 @@ export class Sim {
     // Kurze Tastendrücke merken, auch wenn sie zwischen zwei Rechenschritten liegen.
     if (keys & KEY.use && !(p.keys & KEY.use)) p.usePressed = true;
     if (keys & KEY.drop && !(p.keys & KEY.drop)) p.dropPressed = true;
+    p.tapped |= keys;
     p.keys = keys;
     p.ack = seq;
   }
@@ -65,7 +67,7 @@ export class Sim {
     const p = this.players.get(id);
     if (!p) return;
     p.online = online;
-    p.keys = 0;
+    p.keys = p.tapped = 0;
     p.helm = false;
     p.usePressed = p.dropPressed = false;
   }
@@ -96,12 +98,13 @@ export class Sim {
     for (const p of this.players.values()) {
       p.busy = null;
       if (p.helm) this.steer(p, dt);
-      else move(p, p.keys, dt, speedFactor(this.water[roomAt(p.x, p.y)], p.carry));
+      else move(p, p.keys | p.tapped, dt, speedFactor(this.water[roomAt(p.x, p.y)], p.carry));
       if (p.dropPressed) this.drop(p);
       const target = findTarget(p, this);
       if (target?.hold && p.keys & KEY.use) this.hold(p, target, dt, worked);
       else if (target && !target.hold && p.usePressed) this.tap(p, target);
       p.usePressed = p.dropPressed = false;
+      p.tapped = 0;
     }
     // Wer loslässt, fängt beim Leck von vorn an.
     for (const l of this.leaks) if (!worked.has(l.id)) l.progress = 0;
@@ -428,7 +431,7 @@ export class Sim {
     return {
       t,
       players: [...this.players.values()].map(
-        ({ usePressed: _u, dropPressed: _d, ...p }) => ({ ...p, x: r1(p.x), y: r1(p.y) }),
+        ({ usePressed: _u, dropPressed: _d, tapped: _t, ...p }) => ({ ...p, x: r1(p.x), y: r1(p.y) }),
       ),
       water: this.water.map(r1),
       waterTotal: r1(this.waterTotal),
