@@ -30,6 +30,13 @@ new Phaser.Game({
 // Zum Testen über die Browser-Konsole. Der Server bleibt trotzdem der Chef.
 Object.assign(window, { spiel: { net, socket, scene } });
 
+if (new URLSearchParams(location.search).has('autopilot')) {
+  const { startAutopilot } = await import('./autopilot.ts');
+  startAutopilot((run) => {
+    socket.on('state', (s) => run(s, net.me));
+  });
+}
+
 start({
   room: () => {
     if (net.room?.phase !== 'spiel') scene.clear();

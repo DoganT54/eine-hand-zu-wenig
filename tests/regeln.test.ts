@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { Sim } from '../server/sim.ts';
-import { CEIL, FLOOR, LADDERS, RACKS, ROOMS } from '../shared/map.ts';
+import { CEIL, FLOOR, HELM_X, LADDERS, RACKS, ROOMS, TUBE_X } from '../shared/map.ts';
 import { KEY } from '../shared/movement.ts';
 import { RULES } from '../shared/rules.ts';
 
@@ -241,5 +241,113 @@ describe('Sieg und Niederlage', () => {
     run(sim, 60);
     expect(sim.result).toBe('niederlage');
     expect(sim.waterTotal).toBe(100);
+  });
+});
+
+describe('Brücke, Gegner und Torpedos', () => {
+  function atHelm(sim: Sim, id = 'a') {
+    const p = put(sim, id, HELM_X);
+    press(sim, id, KEY.use);
+    return p;
+  }
+  test('Am Steuer lenkt W/S das Boot, das Sonar geht an, nur einer passt ans Steuer', () => {
+    const sim = boat();
+    expect(sim.snapshot(0).sonar).toBe(false);
+    const p = atHelm(sim);
+    expect(p.helm).toBe(true);
+    expect(sim.snapshot(0).sonar).toBe(true);
+    const x = p.x;
+    press(sim, 'a', KEY.up | KEY.left, 1);
+    expect(sim.depth).toBeLessThan(30);
+    expect(p.x).toBe(x);
+    expect(atHelm(sim, 'b').helm).toBe(false);
+    press(sim, 'a', KEY.use);
+    expect(p.helm).toBe(false);
+  });
+  test('Ohne Motor steuert das Boot nur träge', () => {
+    const sim = boat();
+    atHelm(sim);
+    sim.motor.broken = true;
+    press(sim, 'a', KEY.down, 1);
+    expect(sim.depth).toBeLessThan(60);
+  });
+  test('Mine auf unserer Höhe trifft und macht Schaden, Ausweichen hilft', () => {
+    const sim = boat();
+    sim.spawnContact('mine', 5, 52);
+    run(sim, 1.5);
+    expect(sim.stats.hits).toBe(1);
+    expect(sim.leaks.length + sim.fires.length).toBeGreaterThan(0);
+    const safe = boat();
+    safe.spawnContact('mine', 5, 80);
+    run(safe, 1.5);
+    expect(safe.stats.hits).toBe(0);
+    expect(safe.contacts).toHaveLength(0);
+  });
+  test('Der Jäger schießt dreimal und dreht dann ab', () => {
+    const sim = boat();
+    sim.spawnContact('jaeger', 70, 50);
+    run(sim, 60);
+    expect(sim.stats.hits).toBe(RULES.hunterShots);
+    expect(sim.contacts).toHaveLength(0);
+  });
+  test('Torpedo holen, laden, abfeuern: der Gegner ist weg', () => {
+    const sim = boat();
+    sim.spawnContact('jaeger', 60, 62);
+    const p = put(sim, 'a', TUBE_X, 1);
+    press(sim, 'a', KEY.use);
+    expect(sim.contacts.some((c) => c.kind === 'torpedo')).toBe(false); // Rohr ist leer
+    p.carry = 'torpedo';
+    press(sim, 'a', KEY.use);
+    expect(sim.tubes).toBe(1);
+    expect(p.carry).toBeNull();
+    press(sim, 'a', KEY.use);
+    expect(sim.tubes).toBe(0);
+    run(sim, 2.5);
+    expect(sim.stats.kills).toBe(1);
+    expect(sim.contacts.some((c) => c.kind === 'jaeger')).toBe(false);
+  });
+  test('Weit daneben gezielt trifft der Torpedo nicht', () => {
+    const sim = boat();
+    sim.depth = 5;
+    sim.spawnContact('mine', 60, 90);
+    sim.spawnContact('torpedo', 0, sim.depth);
+    run(sim, 4);
+    expect(sim.stats.kills).toBe(0);
+  });
+  test('In die Rohre passen höchstens zwei Torpedos', () => {
+    const sim = boat();
+    const p = put(sim, 'a', TUBE_X, 1);
+    for (let i = 0; i < 3; i++) {
+      p.carry = 'torpedo';
+      press(sim, 'a', KEY.use);
+    }
+    expect(sim.tubes).toBe(2);
+    expect(p.carry).toBe('torpedo');
+  });
+});
+
+describe('Schwierigkeit und Verbindungsabbruch', () => {
+  test('Steigt mit der Strecke und mit der Zahl der Personen', () => {
+    const two = boat();
+    const four = boat(['a', 'b', 'c', 'd']);
+    expect(four.difficulty).toBeGreaterThan(two.difficulty);
+    const start = two.difficulty;
+    two.remaining = 60;
+    expect(two.difficulty).toBeGreaterThan(start);
+    four.setOnline('c', false);
+    four.setOnline('d', false);
+    four.remaining = 60;
+    expect(four.difficulty).toBe(two.difficulty);
+  });
+  test('Wer rausfliegt, gibt das Steuer frei. Wer ganz geht, lässt seine Sachen da', () => {
+    const sim = boat();
+    const p = put(sim, 'a', HELM_X);
+    press(sim, 'a', KEY.use);
+    p.carry = 'platte';
+    sim.setOnline('a', false);
+    expect(p.helm).toBe(false);
+    expect(p.carry).toBe('platte');
+    sim.removePlayer('a');
+    expect(sim.items).toMatchObject([{ kind: 'platte' }]);
   });
 });

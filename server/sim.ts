@@ -1,12 +1,17 @@
-import { DOORS, FLOOR, LADDERS, MOTOR_X, RACKS, ROOMS, R_ENGINE, deckAt, roomAt } from '../shared/map.ts';
+import { DOORS, FLOOR, HELM_X, LADDERS, MOTOR_X, RACKS, ROOMS, R_ENGINE, deckAt, roomAt } from '../shared/map.ts';
 import { KEY, move, speedFactor } from '../shared/movement.ts';
 import { findTarget, type Target } from '../shared/interact.ts';
 import { RULES } from '../shared/rules.ts';
-import type { Fire, GameEvent, Item, Leak, PlayerView, Snapshot, Stats } from '../shared/types.ts';
+import type { Contact, Fire, GameEvent, Item, Leak, PlayerView, Snapshot, Stats } from '../shared/types.ts';
 
 export interface SimPlayer extends PlayerView {
   usePressed: boolean;
   dropPressed: boolean;
+}
+
+interface SimContact extends Contact {
+  timer: number;
+  shots: number;
 }
 
 const START_X = [560, 740, 440, 860];
@@ -22,6 +27,8 @@ export class Sim {
   motor = { hp: 100, broken: false };
   tubes = 0;
   boost = false;
+  depth = 50;
+  contacts: SimContact[] = [];
   remaining = RULES.tripSeconds;
   time = 0;
   result: Snapshot['result'] = null;
@@ -30,7 +37,7 @@ export class Sim {
   events: GameEvent[] = [];
   random: () => number;
   private nextId = 1;
-  private leakTimer = 12;
+  private timers = { leak: 8, enemy: 30, fire: 45 };
 
   constructor(ids: string[], random: () => number = Math.random) {
     this.random = random;
@@ -78,6 +85,7 @@ export class Sim {
     this.stepPlayers(dt);
     this.stepFires(dt);
     this.stepWater(dt);
+    this.stepContacts(dt);
     if (!this.motor.broken) this.remaining = Math.max(0, this.remaining - dt);
     this.checkEnd();
   }
@@ -87,7 +95,8 @@ export class Sim {
     this.boost = false;
     for (const p of this.players.values()) {
       p.busy = null;
-      if (!p.helm) move(p, p.keys, dt, speedFactor(this.water[roomAt(p.x, p.y)], p.carry));
+      if (p.helm) this.steer(p, dt);
+      else move(p, p.keys, dt, speedFactor(this.water[roomAt(p.x, p.y)], p.carry));
       if (p.dropPressed) this.drop(p);
       const target = findTarget(p, this);
       if (target?.hold && p.keys & KEY.use) this.hold(p, target, dt, worked);
@@ -97,6 +106,12 @@ export class Sim {
     // Wer loslässt, fängt beim Leck von vorn an.
     for (const l of this.leaks) if (!worked.has(l.id)) l.progress = 0;
     this.leaks = this.leaks.filter((l) => l.progress < 1);
+  }
+
+  private steer(p: SimPlayer, dt: number): void {
+    const dir = (p.keys & KEY.down ? 1 : 0) - (p.keys & KEY.up ? 1 : 0);
+    const speed = RULES.steerSpeed * (this.motor.broken ? RULES.steerNoMotor : 1);
+    this.depth = Math.min(100, Math.max(0, this.depth + dir * speed * dt));
   }
 
   private hold(p: SimPlayer, t: Target, dt: number, worked: Set<number>): void {
@@ -139,6 +154,21 @@ export class Sim {
     } else if (t.kind === 'ventil') {
       this.valves[t.id] = !this.valves[t.id];
       this.emit('ventil', p.x, p.y, t.id);
+    } else if (t.kind === 'steuer') {
+      if (p.helm) p.helm = false;
+      else if (![...this.players.values()].some((q) => q.helm)) {
+        p.helm = true;
+        p.x = HELM_X;
+        p.dir = 1;
+      }
+    } else if (t.kind === 'laden') {
+      p.carry = null;
+      this.tubes++;
+      this.emit('laden', p.x, p.y);
+    } else if (t.kind === 'schuss') {
+      this.tubes--;
+      this.spawnContact('torpedo', 0, this.depth);
+      this.emit('abschuss', p.x, p.y);
     }
   }
 
@@ -236,6 +266,94 @@ export class Sim {
     for (let i = 0; i < w.length; i++) w[i] = Math.min(100, Math.max(0, w[i]));
   }
 
+  // ---------- Draußen ----------
+
+  spawnContact(kind: Contact['kind'], dist = 105, depth = this.nearDepth()): SimContact {
+    const c = { id: this.nextId++, kind, dist, depth, timer: 2.5, shots: 0 };
+    this.contacts.push(c);
+    if (kind === 'mine' || kind === 'jaeger') this.emit('kontakt');
+    return c;
+  }
+
+  /** Gegner tauchen ungefähr auf unserer Höhe auf, sonst wären sie harmlos. */
+  private nearDepth(): number {
+    return Math.min(92, Math.max(8, this.depth + (this.random() - 0.5) * 36));
+  }
+
+  private stepContacts(dt: number): void {
+    const gone = new Set<SimContact>();
+    const near = (c: Contact, tolerance: number) => Math.abs(c.depth - this.depth) <= tolerance;
+    for (const c of [...this.contacts]) {
+      if (gone.has(c)) continue;
+      if (c.kind === 'mine') {
+        c.dist -= RULES.mineSpeed * (this.motor.broken ? 0.5 : 1) * dt;
+        if (c.dist <= 0) {
+          gone.add(c);
+          if (near(c, RULES.mineHit)) this.hit(false);
+        }
+      } else if (c.kind === 'schuss') {
+        c.dist -= RULES.shotSpeed * dt;
+        if (c.dist <= 0) {
+          gone.add(c);
+          if (near(c, RULES.shotHit)) this.hit(true);
+        }
+      } else if (c.kind === 'jaeger') this.stepHunter(c, dt, gone);
+      else this.stepTorpedo(c, dt, gone);
+    }
+    if (gone.size) this.contacts = this.contacts.filter((c) => !gone.has(c));
+  }
+
+  private stepHunter(c: SimContact, dt: number, gone: Set<SimContact>): void {
+    if (c.shots >= RULES.hunterShots && c.timer <= 0) {
+      c.dist += RULES.hunterSpeed * dt; // keine Torpedos mehr, er dreht ab
+      if (c.dist > 110) gone.add(c);
+      return;
+    }
+    if (c.dist > RULES.hunterDist) {
+      c.dist -= RULES.hunterSpeed * dt;
+      return;
+    }
+    const diff = this.depth - c.depth;
+    c.depth += Math.sign(diff) * Math.min(Math.abs(diff), RULES.hunterFollow * dt);
+    c.timer -= dt;
+    if (c.timer <= 0 && c.shots < RULES.hunterShots) {
+      c.shots++;
+      c.timer = RULES.shotEvery;
+      this.spawnContact('schuss', c.dist - 3, c.depth);
+      this.emit('gegnerschuss');
+    }
+  }
+
+  private stepTorpedo(c: SimContact, dt: number, gone: Set<SimContact>): void {
+    c.dist += RULES.torpedoSpeed * dt;
+    if (c.dist > 110) {
+      gone.add(c);
+      return;
+    }
+    const target = this.contacts
+      .filter((t) => (t.kind === 'mine' || t.kind === 'jaeger') && !gone.has(t) && t.dist > c.dist - 4 && Math.abs(t.depth - c.depth) <= RULES.torpedoSight)
+      .sort((a, b) => a.dist - b.dist)[0];
+    if (!target) return;
+    const diff = target.depth - c.depth;
+    c.depth += Math.sign(diff) * Math.min(Math.abs(diff), RULES.torpedoTurn * dt);
+    if (Math.abs(target.dist - c.dist) < 3 && Math.abs(target.depth - c.depth) < 9) {
+      gone.add(c);
+      gone.add(target);
+      this.stats.kills++;
+      this.emit('abgewehrt', 1225, 384);
+    }
+  }
+
+  /** Ein Treffer reißt ein Leck oder legt Feuer. Schüsse manchmal beides. */
+  hit(shot: boolean): void {
+    this.stats.hits++;
+    const room = this.pickRoom();
+    const r = ROOMS[room];
+    this.emit('treffer', (r.x0 + r.x1) / 2, FLOOR[r.deck] - 70, room);
+    const fire = this.random() < 0.35 && this.spawnFire(room);
+    if (!fire || (shot && this.random() < 0.4)) this.spawnLeak(room);
+  }
+
   /** 100 heißt: Boot verloren. */
   get waterTotal(): number {
     const sum = this.water.reduce((a, b) => a + b, 0);
@@ -250,11 +368,29 @@ export class Sim {
 
   // ---------- Unglücke ----------
 
+  get progress(): number {
+    return 1 - this.remaining / RULES.tripSeconds;
+  }
+
+  /** Steigt mit der Strecke und mit der Zahl der Leute, die gerade da sind. */
+  get difficulty(): number {
+    const crew = [...this.players.values()].filter((p) => p.online).length;
+    return RULES.crewFactor[Math.min(4, crew)] * (RULES.startFactor + RULES.riseFactor * this.progress);
+  }
+
   private director(dt: number): void {
-    this.leakTimer -= dt;
-    if (this.leakTimer <= 0) {
-      this.leakTimer = 20;
-      this.spawnLeak();
+    const level = this.difficulty;
+    const due = (key: 'leak' | 'fire' | 'enemy', every: number) => {
+      this.timers[key] -= dt;
+      if (this.timers[key] > 0) return false;
+      this.timers[key] = (every / level) * (0.7 + this.random() * 0.6);
+      return true;
+    };
+    if (due('leak', RULES.everyLeak)) this.spawnLeak();
+    if (due('fire', RULES.everyFire)) this.spawnFire();
+    if (due('enemy', RULES.everyEnemy)) {
+      const hunter = this.progress > 0.2 && this.random() < 0.45 && !this.contacts.some((c) => c.kind === 'jaeger');
+      this.spawnContact(hunter ? 'jaeger' : 'mine');
     }
   }
 
@@ -303,10 +439,10 @@ export class Sim {
       pump: { on: !this.motor.broken && this.water.some((w) => w > 0.5), boost: this.boost },
       items: this.items,
       tubes: this.tubes,
-      depth: 50,
+      depth: r1(this.depth),
       remaining: r1(this.remaining),
-      sonar: false,
-      contacts: [],
+      sonar: [...this.players.values()].some((p) => p.helm),
+      contacts: this.contacts.map((c) => ({ id: c.id, kind: c.kind, dist: r1(c.dist), depth: r1(c.depth) })),
       events,
       result: this.result,
     };

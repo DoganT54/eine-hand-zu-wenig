@@ -55,7 +55,7 @@ export function renderRoom(): void {
       : 'Das Boot liegt auf Grund. Ihr seid rechtzeitig ausgestiegen.');
     const s = room.stats;
     const rows: [string, string][] = s ? [
-      ['Fahrzeit', clock(s.seconds)], ['Lecks abgedichtet', String(s.leaks)], ['Feuer gelöscht', String(s.fires)],
+      ['Unterwegs', clock(s.seconds)], ['Lecks abgedichtet', String(s.leaks)], ['Feuer gelöscht', String(s.fires)],
       ['Gegner zerstört', String(s.kills)], ['Treffer eingesteckt', String(s.hits)],
     ] : [];
     $('stats').replaceChildren(...rows.flatMap(([k, v]) => {
