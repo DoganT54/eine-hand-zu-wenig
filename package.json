@@ -1,0 +1,32 @@
+{
+  "name": "eine-hand-zu-wenig",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Online-Koop-Spiel für 2 bis 4 Personen in einem leckenden U-Boot",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "vite build",
+    "prestart": "node tools/vorbereiten.mjs",
+    "start": "node server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "node tools/pruefen.mjs"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "^6.0.0",
+    "@fontsource/nunito": "^6.0.0",
+    "phaser": "^4.3.0",
+    "sirv": "^3.0.2",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

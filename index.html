@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Koop-Spiel für 2 bis 4 Personen: Haltet euer leckendes U-Boot acht Minuten lang über Wasser." />
+  <title>Eine Hand zu wenig</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b2730'/><circle cx='16' cy='16' r='10' fill='none' stroke='%23e8b04a' stroke-width='4'/><circle cx='16' cy='16' r='5' fill='%2337d5c4'/></svg>" />
+  <script type="module" src="/client/main.ts"></script>
+</head>
+<body>
+  <div id="stage">
+    <div id="canvas"></div>
+
+    <div id="hud" hidden>
+      <div class="gauge" id="g-water"><span class="g-name">Wasser</span><div class="bar"><i></i></div><b></b></div>
+      <div class="gauge" id="g-motor"><span class="g-name">Motor</span><div class="bar"><i></i></div><b></b></div>
+      <div class="route" id="g-time">
+        <span class="g-name">Hafen in</span><b></b>
+        <div class="track"><i></i></div>
+      </div>
+      <div id="alert" role="status"></div>
+      <div id="prompt" hidden><kbd>E</kbd><span></span></div>
+      <div id="keys">
+        <span><kbd>A</kbd><kbd>D</kbd> laufen</span>
+        <span><kbd>W</kbd><kbd>S</kbd> klettern</span>
+        <span><kbd>E</kbd> benutzen / halten</span>
+        <span><kbd>Q</kbd> ablegen</span>
+      </div>
+      <div id="crew"></div>
+    </div>
+
+    <div id="corner">
+      <button id="b-mute" type="button">Ton aus</button>
+      <button id="b-help" type="button">Anleitung</button>
+      <button id="b-leave" type="button" hidden>Verlassen</button>
+    </div>
+
+    <main id="menu">
+      <section id="s-start">
+        <h1>Eine Hand<br />zu wenig</h1>
+        <p class="lead">Euer U-Boot ist undicht. Bringt es zu zweit, zu dritt oder zu viert in den Hafen.</p>
+        <button id="b-return" class="primary" type="button" hidden></button>
+        <label for="i-name">Dein Name</label>
+        <input id="i-name" maxlength="14" autocomplete="off" placeholder="z. B. Käpt’n Mo" />
+        <button id="b-create" class="primary" type="button">Neuen Raum öffnen</button>
+        <form id="f-join">
+          <label for="i-code">Oder mit Raumcode beitreten</label>
+          <div class="row">
+            <input id="i-code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000" />
+            <button type="submit">Beitreten</button>
+          </div>
+        </form>
+        <p class="error" id="e-start" role="alert"></p>
+      </section>
+
+      <section id="s-lobby" hidden>
+        <p class="small">Raumcode für deine Mitspieler</p>
+        <p id="code"></p>
+        <ul id="members"></ul>
+        <button id="b-ready" class="primary" type="button">Ich bin bereit</button>
+        <p class="small" id="lobby-hint"></p>
+      </section>
+
+      <section id="s-end" hidden>
+        <h2 id="end-title"></h2>
+        <p class="lead" id="end-text"></p>
+        <dl id="stats"></dl>
+        <button id="b-again" class="primary" type="button">Nochmal spielen</button>
+      </section>
+    </main>
+
+    <dialog id="help">
+      <h2>So haltet ihr das Boot über Wasser</h2>
+      <div class="help-grid">
+        <div><h3>Leck</h3><p>Hol eine <b>Platte</b> aus dem Lager und halte am Leck 4 Sekunden lang <kbd>E</kbd>.</p></div>
+        <div><h3>Feuer</h3><p>Nimm den <b>Löscher</b> und halte <kbd>E</kbd>. Oder flute den Raum mit dem Ventil. Danach wieder zudrehen!</p></div>
+        <div><h3>Motor</h3><p>Feuer in der Maschine macht ihn kaputt. Ohne Motor steht das Boot und die Pumpe auch. Mit <b>freien Händen</b> <kbd>E</kbd> halten.</p></div>
+        <div><h3>Pumpe</h3><p>Läuft von allein. Wer an der Pumpe <kbd>E</kbd> hält, lässt sie doppelt so stark pumpen.</p></div>
+        <div><h3>Brücke</h3><p>Am Steuer mit <kbd>E</kbd> Platz nehmen. <kbd>W</kbd> <kbd>S</kbd> steuern das Boot hoch und runter. Das Sonar zeigt, was kommt.</p></div>
+        <div><h3>Torpedos</h3><p>Aus dem Lager holen, vorn ins Rohr laden und mit <kbd>E</kbd> abfeuern. Dafür muss das Boot ungefähr auf Höhe des Gegners sein.</p></div>
+      </div>
+      <p class="small">Jeder trägt nur einen Gegenstand. <kbd>Q</kbd> legt ihn ab. Statt W A S D gehen auch die Pfeiltasten.</p>
+      <button id="b-close" class="primary" type="button">Verstanden</button>
+    </dialog>
+
+    <div id="offline" hidden>Verbindung verloren. Dein Platz bleibt 60 Sekunden frei …</div>
+  </div>
+</body>
+</html>
