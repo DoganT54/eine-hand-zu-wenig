@@ -1,7 +1,7 @@
 # Plan: Eine Hand zu wenig
 
 - [x] **Phase 1:** Projekt, Lobby, Raumcode, Laufen und Klettern zu zweit
-- [ ] **Phase 2:** Gegenstände, Lecks, Wasser, Pumpe
+- [x] **Phase 2:** Gegenstände, Lecks, Wasser, Pumpe
 - [ ] **Phase 3:** Feuer, Motor, Ventile, Sieg und Niederlage
 - [ ] **Phase 4:** Brücke, Sonar, Gegner, Torpedos
 - [ ] **Phase 5:** Grafik, Sound, kurze Anleitung im Spiel, Balance

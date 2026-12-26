@@ -133,7 +133,8 @@ export function renderHud(s: Snapshot): void {
   });
 
   const p = mine(s);
-  const target = p && findTarget(p, s);
+  let target = p && !p.busy ? findTarget(p, s) : null;
+  if (target?.kind === 'steuer' && !p?.helm && s.players.some((q) => q.helm)) target = { ...target, kind: 'info', label: 'Das Steuer ist besetzt' };
   const prompt = $('prompt');
   prompt.classList.toggle('none', !target);
   prompt.classList.toggle('info', target?.kind === 'info');

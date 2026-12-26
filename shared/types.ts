@@ -14,7 +14,7 @@ export interface PlayerView {
   online: boolean;
 }
 export interface Leak { id: number; room: number; x: number; y: number; progress: number }
-export interface Fire { id: number; room: number; x: number; size: number }
+export interface Fire { id: number; room: number; x: number; size: number; heat: number }
 export interface Item { id: number; kind: ItemKind; x: number; deck: 0 | 1 }
 export interface Contact {
   id: number;

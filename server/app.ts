@@ -89,6 +89,7 @@ export function createApp(options: { testMode?: boolean } = {}) {
       return enter(found.room, found.member);
     });
 
+    on('seat', (d) => manager.byToken(d.token) !== null);
     on('ready', (d) => {
       const a = active();
       if (a) a.room.setReady(a.member, d.ready === true);

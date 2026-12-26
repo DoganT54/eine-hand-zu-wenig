@@ -111,7 +111,7 @@ export class Room {
         id: m.id, name: m.name, color: m.color, ready: m.ready, online: m.socket !== null,
       })),
       result: this.sim?.result ?? null,
-      stats: null,
+      stats: this.phase === 'ende' ? this.sim!.stats : null,
     };
   }
 }

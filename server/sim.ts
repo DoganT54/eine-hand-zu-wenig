@@ -1,4 +1,4 @@
-import { DOORS, FLOOR, LADDERS, RACKS, ROOMS, deckAt, roomAt } from '../shared/map.ts';
+import { DOORS, FLOOR, LADDERS, MOTOR_X, RACKS, ROOMS, R_ENGINE, deckAt, roomAt } from '../shared/map.ts';
 import { KEY, move, speedFactor } from '../shared/movement.ts';
 import { findTarget, type Target } from '../shared/interact.ts';
 import { RULES } from '../shared/rules.ts';
@@ -76,7 +76,9 @@ export class Sim {
     this.time += dt;
     if (this.auto) this.director(dt);
     this.stepPlayers(dt);
+    this.stepFires(dt);
     this.stepWater(dt);
+    if (!this.motor.broken) this.remaining = Math.max(0, this.remaining - dt);
     this.checkEnd();
   }
 
@@ -110,6 +112,17 @@ export class Sim {
         this.stats.leaks++;
         this.emit('repariert', leak.x, leak.y, leak.room);
       }
+    } else if (t.kind === 'feuer') {
+      const fire = this.fires.find((f) => f.id === t.id)!;
+      p.dir = fire.x >= p.x ? 1 : -1;
+      fire.size -= RULES.extinguish * dt;
+    } else if (t.kind === 'motor') {
+      const m = this.motor;
+      m.hp = Math.min(100, m.hp + (100 / RULES.motorRepairSeconds) * dt);
+      if (m.hp >= 100) {
+        if (m.broken) this.emit('motor-an', MOTOR_X, FLOOR[0] - 50, R_ENGINE);
+        m.broken = false;
+      }
     } else if (t.kind === 'pumpe') this.boost = true;
   }
 
@@ -123,6 +136,9 @@ export class Sim {
       p.carry = this.items[i].kind;
       this.items.splice(i, 1);
       this.emit('nehmen', p.x, p.y);
+    } else if (t.kind === 'ventil') {
+      this.valves[t.id] = !this.valves[t.id];
+      this.emit('ventil', p.x, p.y, t.id);
     }
   }
 
@@ -134,8 +150,60 @@ export class Sim {
     this.emit('ablegen', p.x, p.y);
   }
 
+  private stepFires(dt: number): void {
+    for (const f of [...this.fires]) {
+      if (this.water[f.room] >= RULES.drownAt) f.size -= RULES.drown * dt;
+      else f.size = Math.min(1, f.size + (f.size > 0 ? RULES.fireGrow * dt : 0));
+      if (f.size <= 0) {
+        this.stats.fires++;
+        this.emit('feuer-aus', f.x, FLOOR[ROOMS[f.room].deck] - 25, f.room);
+        continue;
+      }
+      if (f.size >= 1) f.heat += dt;
+      if (f.heat >= RULES.fireSpread) {
+        f.heat = 0;
+        this.spread(f);
+      }
+      if (f.room === R_ENGINE && this.motor.hp > 0) {
+        this.motor.hp = Math.max(0, this.motor.hp - RULES.motorBurn * (0.3 + f.size) * dt);
+        if (this.motor.hp === 0 && !this.motor.broken) {
+          this.motor.broken = true;
+          this.emit('motor-aus', MOTOR_X, FLOOR[0] - 50, R_ENGINE);
+        }
+      }
+    }
+    this.fires = this.fires.filter((f) => f.size > 0);
+  }
+
+  /** Feuer springt erst im selben Raum weiter, dann durch Türen und Luken. */
+  private spread(f: Fire): void {
+    const r = ROOMS[f.room];
+    for (const x of this.random() < 0.5 ? [f.x - 85, f.x + 85] : [f.x + 85, f.x - 85]) {
+      if (x > r.x0 + 25 && x < r.x1 - 25 && this.spawnFire(f.room, x)) return;
+    }
+    const ways = [...DOORS, ...LADDERS].filter((w) => w.a === f.room || w.b === f.room);
+    const way = ways[Math.min(ways.length - 1, Math.floor(this.random() * ways.length))];
+    const next = way.a === f.room ? way.b : way.a;
+    const n = ROOMS[next];
+    this.spawnFire(next, Math.min(n.x1 - 45, Math.max(n.x0 + 45, way.x)));
+  }
+
+  spawnFire(room = this.pickRoom(), x?: number): boolean {
+    const r = ROOMS[room];
+    const at = Math.round(x ?? r.x0 + 50 + this.random() * (r.x1 - r.x0 - 100));
+    const inRoom = this.fires.filter((f) => f.room === room);
+    if (inRoom.length >= RULES.maxFiresPerRoom || this.water[room] >= RULES.drownAt) return false;
+    if (inRoom.some((f) => Math.abs(f.x - at) < 60)) return false;
+    this.fires.push({ id: this.nextId++, room, x: at, size: 0.15, heat: 0 });
+    this.emit('feuer', at, FLOOR[r.deck] - 20, room);
+    return true;
+  }
+
   private stepWater(dt: number): void {
     const w = this.water;
+    this.valves.forEach((open, i) => {
+      if (open) w[i] += RULES.valveFlow * dt;
+    });
     for (const l of this.leaks) w[l.room] += RULES.leakFlow * dt;
     for (const { a, b } of LADDERS) {
       const flow = Math.min(w[a] * RULES.hatchFlow * dt, Math.max(0, 100 - w[b]));
@@ -177,6 +245,7 @@ export class Sim {
   private checkEnd(): void {
     this.stats.seconds = this.time;
     if (this.waterTotal >= 100) this.result = 'niederlage';
+    else if (this.remaining <= 0) this.result = 'sieg';
   }
 
   // ---------- Unglücke ----------
@@ -208,6 +277,11 @@ export class Sim {
     const y = Math.round(FLOOR[r.deck] - 55 - this.random() * 45);
     this.leaks.push({ id: this.nextId++, room, x, y, progress: 0 });
     this.emit('leck', x, y, room);
+  }
+
+  /** Nur für Tests: Werte direkt setzen. */
+  patch(values: object): void {
+    Object.assign(this, values);
   }
 
   /** Momentaufnahme für die Browser. Leert die Liste der Ereignisse. */

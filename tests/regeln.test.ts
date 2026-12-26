@@ -164,3 +164,82 @@ describe('Lecks, Wasser und Pumpe', () => {
     }
   });
 });
+
+describe('Feuer, Motor und Ventile', () => {
+  test('Der Löscher löscht, danach ist man noch ausgerüstet', () => {
+    const sim = boat();
+    sim.spawnFire(1, 700);
+    run(sim, 30);
+    const p = put(sim, 'a', 620);
+    p.carry = 'loescher';
+    sim.setInput('a', ++seq, KEY.use);
+    run(sim, 6);
+    expect(sim.fires).toHaveLength(0);
+    expect(p.carry).toBe('loescher');
+    expect(sim.stats.fires).toBeGreaterThan(0);
+  });
+  test('Feuer breitet sich im Raum und in andere Räume aus', () => {
+    const sim = boat();
+    sim.spawnFire(2, 1000);
+    run(sim, 150);
+    expect(new Set(sim.fires.map((f) => f.room)).size).toBeGreaterThan(1);
+  });
+  test('Feuer in der Maschine legt Motor, Fahrt und Pumpe lahm. Reparieren braucht freie Hände', () => {
+    const sim = boat();
+    sim.spawnFire(0, 300);
+    run(sim, 40);
+    expect(sim.motor.broken).toBe(true);
+    const left = sim.remaining;
+    run(sim, 3);
+    expect(sim.remaining).toBe(left);
+    const p = put(sim, 'a', 385);
+    press(sim, 'a', KEY.use, 7);
+    expect(sim.motor.broken).toBe(true); // es brennt noch
+    sim.fires = [];
+    p.carry = 'platte';
+    press(sim, 'a', KEY.use, 7);
+    expect(sim.motor.broken).toBe(true); // Hände voll
+    p.carry = null;
+    press(sim, 'a', KEY.use, 6.2);
+    expect(sim.motor).toEqual({ hp: 100, broken: false });
+    run(sim, 1);
+    expect(sim.remaining).toBeLessThan(left);
+  });
+  test('Feuer in anderen Räumen schadet dem Motor nicht', () => {
+    const sim = boat();
+    sim.spawnFire(4, 1000);
+    run(sim, 14);
+    expect(sim.motor.hp).toBe(100);
+  });
+  test('Ein geöffnetes Ventil flutet den Raum und löscht das Feuer, zugedreht sinkt das Wasser', () => {
+    const sim = boat();
+    sim.spawnFire(0, 330);
+    put(sim, 'a', ROOMS[0].valveX);
+    press(sim, 'a', KEY.use);
+    expect(sim.valves[0]).toBe(true);
+    run(sim, 9);
+    expect(sim.fires).toHaveLength(0);
+    press(sim, 'a', KEY.use);
+    expect(sim.valves[0]).toBe(false);
+    const high = sum(sim);
+    run(sim, 5);
+    expect(sum(sim)).toBeLessThan(high);
+  });
+});
+
+describe('Sieg und Niederlage', () => {
+  test('Nach 8 Minuten Fahrt ist der Hafen erreicht', () => {
+    const sim = boat();
+    run(sim, 479);
+    expect(sim.result).toBeNull();
+    run(sim, 1.2);
+    expect(sim.result).toBe('sieg');
+  });
+  test('Ein volles Boot ist verloren', () => {
+    const sim = boat();
+    sim.valves = [true, true, true, true, true];
+    run(sim, 60);
+    expect(sim.result).toBe('niederlage');
+    expect(sim.waterTotal).toBe(100);
+  });
+});

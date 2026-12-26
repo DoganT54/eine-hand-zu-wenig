@@ -87,6 +87,11 @@ export function start(h: Handlers): void {
         handlers.lost(reply.error);
       }
     }
+    const old = seat ? null : read(localStorage);
+    if (old && !(await socket.emitWithAck('seat', old))) {
+      localStorage.removeItem(TOKEN);
+      if (!net.joined) handlers.lost('');
+    }
     handlers.online(true);
   });
   socket.on('disconnect', () => handlers.online(false));

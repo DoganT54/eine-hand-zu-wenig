@@ -10,4 +10,14 @@ export const RULES = {
   doorFlow: 0.12, // Ausgleich pro Sekunde durch eine Tür
   loseAt: 0.85, // Anteil des Bootsvolumens, bei dem es sinkt
   maxItems: 12,
+
+  valveFlow: 14, // offenes Ventil
+  fireGrow: 0.04, // Feuer wächst von 0 bis 1
+  fireSpread: 14, // Sekunden, bis ein großes Feuer überspringt
+  extinguish: 0.45, // Löscher pro Sekunde
+  drown: 0.35, // Wasser löscht pro Sekunde ...
+  drownAt: 30, // ... ab diesem Wasserstand
+  maxFiresPerRoom: 3,
+  motorBurn: 5, // Schaden pro Sekunde und großem Feuer
+  motorRepairSeconds: 6,
 };
