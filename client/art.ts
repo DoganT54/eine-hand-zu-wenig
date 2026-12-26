@@ -505,7 +505,8 @@ export function createArt(scene: Phaser.Scene): void {
     c.lineTo(-12, 13);
     c.lineTo(-8, 3);
     c.closePath();
-    shape(c, '#0f3a4a', 3.5);
+    shape(c, '#0f3a4a', 7);
+    shape(c, '#0f3a4a', 2.5, '#c9f1fb');
   });
   texture(scene, 'mine', 60, 60, (c) => {
     c.translate(30, 30);

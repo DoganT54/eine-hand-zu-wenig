@@ -1,0 +1,13 @@
+# Bauplan für Render. Render liest diese Datei beim Anlegen als "Blueprint".
+services:
+  - type: web
+    name: eine-hand-zu-wenig
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "26.13.1"

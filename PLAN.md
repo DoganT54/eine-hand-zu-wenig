@@ -3,7 +3,7 @@
 - [x] **Phase 1:** Projekt, Lobby, Raumcode, Laufen und Klettern zu zweit
 - [x] **Phase 2:** Gegenstände, Lecks, Wasser, Pumpe
 - [x] **Phase 3:** Feuer, Motor, Ventile, Sieg und Niederlage
-- [ ] **Phase 4:** Brücke, Sonar, Gegner, Torpedos
+- [x] **Phase 4:** Brücke, Sonar, Gegner, Torpedos
 - [ ] **Phase 5:** Grafik, Sound, kurze Anleitung im Spiel, Balance
 - [ ] **Phase 6:** Vorbereitung für Render (kostenloser Web Service, Frankfurt)
 - [ ] **Abschluss:** ganze Runde zu zweit, Sieg, Niederlage, Wiederbeitritt, Konsole ohne Fehler

@@ -70,6 +70,7 @@ export class BoatScene extends Phaser.Scene {
 
   onEvent(e: GameEvent): void {
     this.effects.push({ kind: e.kind, x: e.x ?? 640, y: e.y ?? 380, age: 0, seed: Math.random() * 9 });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (e.kind === 'treffer') this.cameras.main.shake(380, 0.009);
     if (e.kind === 'abgewehrt') this.cameras.main.shake(180, 0.003);
   }

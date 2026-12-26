@@ -6,10 +6,12 @@ import * as Phaser from 'phaser';
 import { setupInput } from './input.ts';
 import { mine, net, socket, start } from './net.ts';
 import { BoatScene } from './scene.ts';
+import * as sound from './sound.ts';
 import { lost, renderHud, renderRoom, setOnline, setupUi } from './ui.ts';
 
 setupInput();
 setupUi();
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, sound.unlock, { capture: true });
 
 // Die Schriften werden auch in die Schilder im Boot gemalt. Darum erst laden.
 await Promise.allSettled(['15px "Lilita One"', '700 15px Nunito', '800 15px Nunito'].map((f) => document.fonts.load(f)));
@@ -37,20 +39,36 @@ if (new URLSearchParams(location.search).has('autopilot')) {
   });
 }
 
+let ended = false;
 start({
   room: () => {
-    if (net.room?.phase !== 'spiel') scene.clear();
+    if (net.room?.phase !== 'spiel') {
+      scene.clear();
+      sound.ambience(null);
+    }
+    if (net.room?.phase === 'ende' && net.snap && !ended) sound.onEnd(net.room.result === 'sieg');
+    ended = net.room?.phase === 'ende';
     renderRoom();
   },
   state: (s) => {
     renderHud(s);
     const me = mine(s);
     if (me) scene.predictor.reconcile(performance.now(), net.rtt, me);
-    for (const e of s.events) scene.onEvent(e);
+    sound.ambience(s);
+    for (const e of s.events) {
+      scene.onEvent(e);
+      sound.onEvent(e);
+    }
   },
   online: (on) => {
-    if (!on) scene.predictor.reset();
+    if (!on) {
+      scene.predictor.reset();
+      sound.ambience(null);
+    }
     setOnline(on);
   },
-  lost,
+  lost: (reason) => {
+    sound.ambience(null);
+    lost(reason);
+  },
 });

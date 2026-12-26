@@ -5,7 +5,7 @@
   "description": "Online-Koop-Spiel für 2 bis 4 Personen in einem leckenden U-Boot",
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=24 <27"
   },
   "scripts": {
     "build": "vite build",

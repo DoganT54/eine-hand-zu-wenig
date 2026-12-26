@@ -5,12 +5,15 @@ import { PLAYER_COLORS } from './art.ts';
 import { input, releaseAll } from './input.ts';
 import * as api from './net.ts';
 import { mine, net, savedSeat, socket } from './net.ts';
+import { isMuted, toggleMute } from './sound.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const setText = (el: Element, text: string) => {
   if (el.textContent !== text) el.textContent = text;
 };
 const NAME = 'ehzw-name';
+const SEEN = 'ehzw-anleitung';
+let lastPhase = '';
 const TOTAL = 480;
 
 function show(section: 'start' | 'lobby' | 'end' | null): void {
@@ -42,6 +45,13 @@ async function enter(action: () => Promise<JoinReply>): Promise<void> {
 export function renderRoom(): void {
   const room = net.room;
   if (!room) return showStart();
+  const help = $<HTMLDialogElement>('help');
+  if (room.phase === 'spiel' && lastPhase === 'lobby') help.close();
+  if (room.phase === 'lobby' && !localStorage.getItem(SEEN)) {
+    localStorage.setItem(SEEN, '1');
+    help.showModal();
+  }
+  lastPhase = room.phase;
   if (room.phase === 'spiel') {
     show(null);
     return;
@@ -133,6 +143,8 @@ export function renderHud(s: Snapshot): void {
   });
 
   const p = mine(s);
+  $('sonar-off').hidden = s.sonar;
+  setText($('ws'), p?.helm ? 'Boot steuern' : 'klettern');
   let target = p && !p.busy ? findTarget(p, s) : null;
   if (target?.kind === 'steuer' && !p?.helm && s.players.some((q) => q.helm)) target = { ...target, kind: 'info', label: 'Das Steuer ist besetzt' };
   const prompt = $('prompt');
@@ -184,6 +196,12 @@ export function setupUi(): void {
     if (net.room?.phase === 'spiel' && !confirm('Runde wirklich verlassen? Die anderen spielen ohne dich weiter.')) return;
     api.leave();
     showStart();
+  };
+  const mute = () => setText($('b-mute'), isMuted() ? 'Ton an' : 'Ton aus');
+  mute();
+  $('b-mute').onclick = () => {
+    toggleMute();
+    mute();
   };
   const help = $<HTMLDialogElement>('help');
   $('b-help').onclick = () => {

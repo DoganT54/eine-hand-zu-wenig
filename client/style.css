@@ -96,6 +96,7 @@ input {
 #prompt.info { color: #ffd98a; }
 #keys { position: absolute; left: 1.5cqw; bottom: 1.6cqh; display: grid; gap: .35em; background: #0d222bcc; padding: .6em .8em; border-radius: .7em; }
 #keys kbd { margin-right: .25em; }
+#sonar-off { position: absolute; left: 50%; bottom: 7.4cqh; transform: translateX(-50%); white-space: nowrap; color: #a9c0bf; }
 #crew { position: absolute; right: 1.5cqw; bottom: 1.6cqh; display: grid; gap: .3em; background: #0d222bcc; padding: .6em .8em; border-radius: .7em; min-width: 15cqw; }
 #crew div { display: flex; align-items: center; gap: .5em; }
 #crew i { width: .9em; height: .9em; border-radius: 50%; background: var(--c); }
